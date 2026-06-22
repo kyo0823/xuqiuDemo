@@ -33,6 +33,7 @@
     eye: ['M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z', 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z'],
     copy: ['M16 16H6a2 2 0 0 1-2-2V6', 'M8 8h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2z'],
     download: ['M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4', 'M7 10l5 5 5-5', 'M12 15V3'],
+    upload: ['M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4', 'M17 8l-5-5-5 5', 'M12 3v13'],
     share: ['M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7', 'M16 6l-4-4-4 4', 'M12 2v13'],
     user: ['M20 21a8 8 0 1 0-16 0', 'M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8'],
     assignee: ['M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2', 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8', 'M23 21v-2a4 4 0 0 0-3-3.87', 'M16 3.13a4 4 0 0 1 0 7.75'],
@@ -67,12 +68,13 @@
     poolBoard: JSON.parse(JSON.stringify(seedPoolBoard)),
     assetKeyword: '',
     assetShowResults: false,
-    assetActiveType: 'app-node',
+    assetActiveType: 'business-asset',
     assetScope: 'all',
     assetFramework: '全部框架类型',
     assetFrameworkOpen: false,
     assetPage: 1,
     assetPageSize: 15,
+    assetMatrixView: 'matrix',
     homePrompt: '我想做一个个人养老金开户流程改造，需要开户协议落库、账户选择和结果凭证。',
     draft: '',
     mentionOpen: false,
@@ -476,6 +478,15 @@
 
   function renderAssetStatIcon(item, compact = false) {
     const cls = compact ? 'asset-tab-icon' : 'asset-stat-icon';
+    if (item.glyph === 'biz') {
+      return `<span class="${cls} tone-${item.tone} shape-square"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16v12H4z"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/><path d="M9 12h6"/></svg></span>`;
+    }
+    if (item.glyph === 'prod') {
+      return `<span class="${cls} tone-${item.tone}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><path d="M3.3 7l8.7 5 8.7-5"/></svg></span>`;
+    }
+    if (item.glyph === 'func') {
+      return `<span class="${cls} tone-${item.tone}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></span>`;
+    }
     if (item.glyph === 'node') {
       return `<span class="${cls} tone-${item.tone} shape-square"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></span>`;
     }
@@ -597,6 +608,7 @@
     const cards = paginatedAssetResults();
     return `<section class="asset-search-view asset-results-view">
       <div class="asset-results-top">
+        <button class="asset-back-btn" data-action="back-asset-home">${icon('caret', 14, 'back-icon')}返回</button>
         ${renderAssetSearchBar(true)}
         ${renderAssetCategoryTabs()}
       </div>
@@ -644,7 +656,7 @@
           <span class="title-main">资产库</span><span class="title-accent">全局搜索</span>
           <i class="title-swoosh" aria-hidden="true"></i>
         </h1>
-        <p class="asset-search-types">应用节点、服务、作业、任务、函数、业务组件、表、错误码</p>
+        <p class="asset-search-types">业务资产、产品资产、业务功能</p>
         ${renderAssetSearchBar(false)}
       </div>
       <div class="asset-stats-panel">
@@ -653,17 +665,61 @@
     </section>`;
   }
 
-  function renderAssetMatrix() {
-    return `<section class="asset-view">
-      <header class="pool-head">
-        <h2>资产矩阵</h2>
+  function renderDomainMatrixRow(row) {
+    return `<div class="domain-matrix-row">
+      <div class="domain-matrix-l0"><span>${esc(row.label)}</span></div>
+      <div class="domain-matrix-l1-grid">
+        ${row.domains.map((domain) => `<button class="domain-matrix-chip" data-action="open-domain" data-id="${esc(row.id)}" data-domain="${esc(domain)}" title="${esc(domain)}">${esc(domain)}</button>`).join('')}
+      </div>
+    </div>`;
+  }
+
+  function renderDomainMatrixPanorama() {
+    return `<div class="domain-matrix-panel">
+      <header class="domain-matrix-panel-head">
+        <strong>领域总览</strong>
+        <span>L0 价值链 · L1 业务领域</span>
       </header>
-      <div class="asset-matrix-grid">
-        ${['客户体验', '风控合规', '渠道运营', '数据智能'].map((domain) => `
-          <div class="asset-matrix-card">
-            <strong>${esc(domain)}</strong>
-            <span>查看该领域资产分布与关联关系</span>
-          </div>`).join('')}
+      <div class="domain-matrix-body">
+        ${seedDomainMatrix.map(renderDomainMatrixRow).join('')}
+      </div>
+    </div>`;
+  }
+
+  function renderDomainMatrixCards() {
+    return `<div class="domain-card-view">
+      ${seedDomainMatrix.map((row) => `
+        <article class="domain-card-group">
+          <header class="domain-card-group-head">
+            <strong>${esc(row.label)}</strong>
+            <span>${row.domains.length} 个业务领域</span>
+          </header>
+          <div class="domain-card-group-grid">
+            ${row.domains.map((domain) => `<button class="domain-card-item" data-action="open-domain" data-id="${esc(row.id)}" data-domain="${esc(domain)}">${esc(domain)}</button>`).join('')}
+          </div>
+        </article>`).join('')}
+    </div>`;
+  }
+
+  function renderAssetMatrix() {
+    const isMatrix = state.assetMatrixView === 'matrix';
+    return `<section class="asset-view asset-matrix-view">
+      <header class="domain-matrix-head">
+        <div class="domain-matrix-head-text">
+          <h2>全行级业务领域矩阵 <em>(L0价值链 → L1业务领域)</em></h2>
+          <p>点击领域卡片可查看 L2 价值流 / L2.5 业务主题；点击业务主题进入左树右表明细。</p>
+        </div>
+        <div class="domain-matrix-head-tools">
+          <button class="domain-matrix-tool-btn" data-action="matrix-download">${icon('download', 16)}下载模板</button>
+          <button class="domain-matrix-tool-btn" data-action="matrix-upload">${icon('upload', 16)}上传</button>
+          <div class="domain-matrix-view-toggle">
+            <button class="${isMatrix ? 'active' : ''}" data-action="set-matrix-view" data-view="matrix">全景矩阵</button>
+            <button class="${!isMatrix ? 'active' : ''}" data-action="set-matrix-view" data-view="card">卡片视角</button>
+          </div>
+        </div>
+      </header>
+      <div class="domain-matrix-scroll">
+        ${isMatrix ? renderDomainMatrixPanorama() : renderDomainMatrixCards()}
       </div>
     </section>`;
   }
@@ -1250,6 +1306,11 @@
       case 'asset-search':
         runAssetSearch();
         break;
+      case 'back-asset-home':
+        state.assetShowResults = false;
+        state.assetFrameworkOpen = false;
+        render();
+        break;
       case 'open-asset-results':
         state.assetActiveType = el.dataset.type;
         runAssetSearch();
@@ -1287,6 +1348,14 @@
       }
       case 'asset-knowledge':
       case 'asset-rd-flow':
+        break;
+      case 'set-matrix-view':
+        state.assetMatrixView = el.dataset.view;
+        render();
+        break;
+      case 'matrix-download':
+      case 'matrix-upload':
+      case 'open-domain':
         break;
       default:
         break;
